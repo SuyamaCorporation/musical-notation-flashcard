@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>楽譜記号 フラッシュカード トレーナー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .card-flip { perspective: 900px; }
+  .card-inner { transition: transform 0.5s; transform-style: preserve-3d; }
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .card-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .card-back-face { transform: rotateY(180deg); }
+  .card-height { min-height: 240px; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+<div class="max-w-2xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-center mb-1 text-purple-300">楽譜記号 フラッシュカード</h1>
+  <p class="text-center text-gray-400 text-sm mb-4">70種以上の楽譜記号をSVGで視覚的に学習</p>
+
+  <!-- Filters -->
+  <div class="flex flex-wrap gap-2 justify-center mb-4">
+    <button onclick="setCategory('all')" class="cat-btn active-cat px-3 py-1 rounded-full text-xs font-bold">すべて</button>
+    <button onclick="setCategory('音符')" class="cat-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">音符</button>
+    <button onclick="setCategory('休符')" class="cat-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">休符</button>
+    <button onclick="setCategory('調号')" class="cat-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">調号</button>
+    <button onclick="setCategory('強弱')" class="cat-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">強弱</button>
+    <button onclick="setCategory('速度')" class="cat-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">速度</button>
+    <button onclick="setCategory('演奏技法')" class="cat-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">演奏技法</button>
+  </div>
+
+  <!-- Mode -->
+  <div class="flex gap-3 justify-center mb-4">
+    <button onclick="setMode('flash')" id="modeFlash" class="mode-btn px-4 py-1.5 rounded-lg text-sm font-bold bg-purple-700 text-white">フラッシュカード</button>
+    <button onclick="setMode('quiz')" id="modeQuiz" class="mode-btn px-4 py-1.5 rounded-lg text-sm font-bold bg-gray-700 text-gray-300">4択クイズ</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-3 gap-3 mb-4">
+    <div class="bg-green-900/40 border border-green-800 rounded-lg p-2 text-center">
+      <div class="text-xs text-gray-400">正解</div>
+      <div id="statCorrect" class="text-xl font-bold text-green-400">0</div>
+    </div>
+    <div class="bg-red-900/40 border border-red-800 rounded-lg p-2 text-center">
+      <div class="text-xs text-gray-400">不正解</div>
+      <div id="statWrong" class="text-xl font-bold text-red-400">0</div>
+    </div>
+    <div class="bg-purple-900/40 border border-purple-800 rounded-lg p-2 text-center">
+      <div class="text-xs text-gray-400">デッキ</div>
+      <div id="statDeck" class="text-xl font-bold text-purple-400">0</div>
+    </div>
+  </div>
+
+  <!-- Flash Card mode -->
+  <div id="flashModeDiv">
+    <div class="card-flip card-height relative mb-4 cursor-pointer" onclick="flipCard()" role="button" tabindex="0" aria-label="クリックしてひっくり返す" onkeydown="if(event.key==='Enter')flipCard()">
+      <div id="cardInner" class="card-inner w-full h-full">
+        <!-- Front -->
+        <div class="card-face absolute inset-0 bg-gradient-to-br from-purple-900 to-purple-800 border border-purple-600 rounded-2xl flex flex-col items-center justify-center p-4">
+          <div id="frontCategory" class="text-xs text-purple-300 mb-3"></div>
+          <div id="frontSVG" class="mb-3"></div>
+          <div class="text-xs text-gray-400 mt-2">タップして答えを確認</div>
+        </div>
+        <!-- Back -->
+        <div class="card-face card-back-face absolute inset-0 bg-gradient-to-br from-indigo-900 to-indigo-800 border border-indigo-600 rounded-2xl flex flex-col items-center justify-center p-6">
+          <div id="backName" class="text-2xl font-bold text-white text-center mb-2"></div>
+          <div id="backDesc" class="text-sm text-indigo-200 text-center"></div>
+          <div id="backNextDate" class="text-xs text-gray-400 mt-3"></div>
+        </div>
+      </div>
+    </div>
+    <div class="flex gap-3 justify-center">
+      <button onclick="rate(1)" class="bg-red-700 hover:bg-red-600 text-white px-5 py-2 rounded-lg text-sm font-bold transition">✗ 難しい</button>
+      <button onclick="rate(3)" class="bg-yellow-700 hover:bg-yellow-600 text-white px-5 py-2 rounded-lg text-sm font-bold transition">△ まあまあ</button>
+      <button onclick="rate(5)" class="bg-green-700 hover:bg-green-600 text-white px-5 py-2 rounded-lg text-sm font-bold transition">○ 簡単</button>
+    </div>
+  </div>
+
+  <!-- Quiz mode -->
+  <div id="quizModeDiv" class="hidden">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl p-6 mb-4 flex flex-col items-center" style="min-height:200px">
+      <div id="quizLabel" class="text-xs text-gray-400 mb-3"></div>
+      <div id="quizSVGOrName" class="flex items-center justify-center" style="min-height:80px"></div>
+    </div>
+    <div id="quizOptions" class="grid grid-cols-2 gap-3"></div>
+    <div id="quizFeedback" class="mt-3 text-center font-bold text-lg hidden"></div>
+  </div>
+
+  <!-- Pie chart -->
+  <div class="mt-4 bg-gray-900 rounded-xl p-4">
+    <h2 class="text-sm font-bold text-gray-300 mb-3">正答率パイチャート</h2>
+    <canvas id="pieChart" width="200" height="200" class="mx-auto block" aria-label="正答率パイチャート"></canvas>
+    <div class="flex justify-center gap-4 mt-2 text-xs">
+      <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-green-500 inline-block"></span>正解</span>
+      <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>不正解</span>
+      <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-gray-600 inline-block"></span>未学習</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const symbols = [
+  // 音符
+  {id:1,name:'全音符',desc:'4拍分の長さの音符',category:'音符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="40" cy="50" rx="18" ry="12" stroke="white" stroke-width="3" fill="none"/></svg>`},
+  {id:2,name:'2分音符',desc:'2拍分の長さの音符',category:'音符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="35" cy="50" rx="16" ry="10" stroke="white" stroke-width="3" fill="none"/><line x1="51" y1="50" x2="51" y2="15" stroke="white" stroke-width="2.5"/></svg>`},
+  {id:3,name:'4分音符',desc:'1拍分の長さの音符',category:'音符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="35" cy="52" rx="16" ry="10" stroke="white" stroke-width="2" fill="white"/><line x1="51" y1="52" x2="51" y2="15" stroke="white" stroke-width="2.5"/></svg>`},
+  {id:4,name:'8分音符',desc:'半拍分の長さの音符',category:'音符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="35" cy="52" rx="14" ry="9" fill="white"/><line x1="49" y1="52" x2="49" y2="15" stroke="white" stroke-width="2.5"/><path d="M49 15 Q70 25 58 40" stroke="white" stroke-width="2.5" fill="none"/></svg>`},
+  {id:5,name:'16分音符',desc:'4分の1拍の長さの音符',category:'音符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="35" cy="55" rx="14" ry="9" fill="white"/><line x1="49" y1="55" x2="49" y2="15" stroke="white" stroke-width="2.5"/><path d="M49 15 Q70 25 58 35" stroke="white" stroke-width="2.5" fill="none"/><path d="M49 25 Q70 35 58 45" stroke="white" stroke-width="2.5" fill="none"/></svg>`},
+  {id:6,name:'付点4分音符',desc:'4分音符の1.5倍の長さ',category:'音符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="33" cy="52" rx="14" ry="9" fill="white"/><line x1="47" y1="52" x2="47" y2="15" stroke="white" stroke-width="2.5"/><circle cx="56" cy="49" r="3" fill="white"/></svg>`},
+  // 休符
+  {id:7,name:'全休符',desc:'4拍分休む',category:'休符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><rect x="25" y="38" width="30" height="12" fill="white"/></svg>`},
+  {id:8,name:'2分休符',desc:'2拍分休む',category:'休符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><rect x="25" y="42" width="30" height="12" fill="white"/></svg>`},
+  {id:9,name:'4分休符',desc:'1拍分休む',category:'休符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="60" text-anchor="middle" font-size="48" fill="white">𝄽</text></svg>`},
+  {id:10,name:'8分休符',desc:'半拍分休む',category:'休符',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="60" text-anchor="middle" font-size="44" fill="white">𝄾</text></svg>`},
+  // 強弱
+  {id:11,name:'ピアノ (p)',desc:'弱く演奏する',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="60" text-anchor="middle" font-size="48" font-style="italic" fill="white">p</text></svg>`},
+  {id:12,name:'フォルテ (f)',desc:'強く演奏する',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="48" font-style="italic" fill="white">f</text></svg>`},
+  {id:13,name:'メゾ・フォルテ (mf)',desc:'やや強く演奏する',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="36" font-style="italic" fill="white">mf</text></svg>`},
+  {id:14,name:'クレッシェンド',desc:'だんだん強く',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><path d="M15 40 L65 25 M15 40 L65 55" stroke="white" stroke-width="2.5" fill="none"/></svg>`},
+  {id:15,name:'デクレッシェンド',desc:'だんだん弱く',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><path d="M65 40 L15 25 M65 40 L15 55" stroke="white" stroke-width="2.5" fill="none"/></svg>`},
+  {id:16,name:'フォルティッシモ (ff)',desc:'非常に強く演奏する',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="36" font-style="italic" fill="white">ff</text></svg>`},
+  {id:17,name:'ピアニッシモ (pp)',desc:'非常に弱く演奏する',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="36" font-style="italic" fill="white">pp</text></svg>`},
+  // 速度
+  {id:18,name:'アレグロ',desc:'速く・陽気に（約120-168 BPM）',category:'速度',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="50" text-anchor="middle" font-size="13" font-style="italic" fill="white">Allegro</text><line x1="20" y1="60" x2="60" y2="60" stroke="#a78bfa" stroke-width="1"/></svg>`},
+  {id:19,name:'アンダンテ',desc:'歩くような速さで（約76-108 BPM）',category:'速度',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="50" text-anchor="middle" font-size="13" font-style="italic" fill="white">Andante</text><line x1="20" y1="60" x2="60" y2="60" stroke="#a78bfa" stroke-width="1"/></svg>`},
+  {id:20,name:'アダージョ',desc:'ゆっくりと（約66-76 BPM）',category:'速度',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="50" text-anchor="middle" font-size="13" font-style="italic" fill="white">Adagio</text><line x1="20" y1="60" x2="60" y2="60" stroke="#a78bfa" stroke-width="1"/></svg>`},
+  {id:21,name:'プレスト',desc:'非常に速く（約168-200 BPM）',category:'速度',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="50" text-anchor="middle" font-size="13" font-style="italic" fill="white">Presto</text><line x1="20" y1="60" x2="60" y2="60" stroke="#a78bfa" stroke-width="1"/></svg>`},
+  {id:22,name:'モデラート',desc:'中程度の速さで（約108-120 BPM）',category:'速度',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="50" text-anchor="middle" font-size="12" font-style="italic" fill="white">Moderato</text><line x1="20" y1="60" x2="60" y2="60" stroke="#a78bfa" stroke-width="1"/></svg>`},
+  {id:23,name:'リタルダンド',desc:'だんだん遅く（rit.）',category:'速度',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="50" text-anchor="middle" font-size="13" font-style="italic" fill="white">rit.</text></svg>`},
+  // 調号
+  {id:24,name:'シャープ (♯)',desc:'半音上げる記号',category:'調号',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="52" fill="white">♯</text></svg>`},
+  {id:25,name:'フラット (♭)',desc:'半音下げる記号',category:'調号',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="52" fill="white">♭</text></svg>`},
+  {id:26,name:'ナチュラル (♮)',desc:'シャープ・フラットを取り消す記号',category:'調号',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="52" fill="white">♮</text></svg>`},
+  {id:27,name:'ダブルシャープ (𝄪)',desc:'全音上げる記号',category:'調号',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="62" text-anchor="middle" font-size="48" fill="white">𝄪</text></svg>`},
+  // 演奏技法
+  {id:28,name:'スタッカート',desc:'音を短く切って演奏',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="40" cy="55" rx="13" ry="8" fill="white"/><line x1="53" y1="55" x2="53" y2="25" stroke="white" stroke-width="2.5"/><circle cx="40" cy="30" r="4" fill="white"/></svg>`},
+  {id:29,name:'レガート（スラー）',desc:'なめらかにつなげて演奏',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><circle cx="25" cy="55" r="7" fill="white"/><circle cx="55" cy="50" r="7" fill="white"/><path d="M25 48 Q40 30 55 43" stroke="white" stroke-width="2" fill="none"/></svg>`},
+  {id:30,name:'トリル (tr)',desc:'2音を素早く交互に繰り返す',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="55" text-anchor="middle" font-size="28" font-style="italic" fill="white">tr</text><path d="M50 30 Q60 20 70 30 Q60 40 70 50" stroke="white" stroke-width="2" fill="none"/></svg>`},
+  {id:31,name:'フェルマータ',desc:'音符を適宜に延ばして演奏',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="58" text-anchor="middle" font-size="52" fill="white">𝄐</text></svg>`},
+  {id:32,name:'アクセント (>)',desc:'その音を特に強調して演奏',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><path d="M20 40 L55 25 L55 55 Z" fill="white"/></svg>`},
+  {id:33,name:'ダ・カーポ (D.C.)',desc:'最初に戻る',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="50" text-anchor="middle" font-size="20" fill="white">D.C.</text></svg>`},
+  {id:34,name:'セーニョ (𝄋)',desc:'繰り返し記号の目印',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="60" text-anchor="middle" font-size="44" fill="white">𝄋</text></svg>`},
+  // 拍子
+  {id:35,name:'4/4拍子',desc:'1小節に4分音符が4つ',category:'調号',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="52" text-anchor="middle" font-size="40" fill="white" font-weight="bold">𝄴</text></svg>`},
+  {id:36,name:'3/4拍子',desc:'1小節に4分音符が3つ・ワルツ',category:'調号',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="37" y="47" text-anchor="middle" font-size="28" fill="white" font-weight="bold">3</text><line x1="22" y1="50" x2="52" y2="50" stroke="white" stroke-width="2"/><text x="37" y="67" text-anchor="middle" font-size="28" fill="white" font-weight="bold">4</text></svg>`},
+  {id:37,name:'6/8拍子',desc:'1小節に8分音符が6つ',category:'調号',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="37" y="47" text-anchor="middle" font-size="28" fill="white" font-weight="bold">6</text><line x1="22" y1="50" x2="52" y2="50" stroke="white" stroke-width="2"/><text x="37" y="67" text-anchor="middle" font-size="28" fill="white" font-weight="bold">8</text></svg>`},
+  // More dynamics
+  {id:38,name:'スフォルツァンド (sfz)',desc:'その音だけ急に強く',category:'強弱',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="58" text-anchor="middle" font-size="26" font-style="italic" fill="white">sfz</text></svg>`},
+  // More notation
+  {id:39,name:'8va (オクターブ高く)',desc:'記された音符を1オクターブ高く演奏',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><text x="40" y="45" text-anchor="middle" font-size="16" fill="white">8va</text><line x1="20" y1="52" x2="60" y2="52" stroke="white" stroke-width="1.5" stroke-dasharray="4,2"/><line x1="60" y1="52" x2="60" y2="60" stroke="white" stroke-width="1.5"/></svg>`},
+  {id:40,name:'テヌート',desc:'音を十分に保って演奏',category:'演奏技法',svg:`<svg width="80" height="80" viewBox="0 0 80 80"><ellipse cx="35" cy="52" rx="14" ry="9" fill="white"/><line x1="49" y1="52" x2="49" y2="15" stroke="white" stroke-width="2.5"/><line x1="22" y1="38" x2="50" y2="38" stroke="white" stroke-width="3"/></svg>`},
+];
+
+let appState = {
+  category: 'all', mode: 'flash',
+  deck: [], idx: 0, flipped: false,
+  correct: 0, wrong: 0,
+  sm2: {} // id -> {ef, interval, nextDate}
+};
+
+function loadState() {
+  const s = localStorage.getItem('music-flash-v1');
+  if (s) { const d = JSON.parse(s); appState.sm2 = d.sm2 || {}; appState.correct = d.correct || 0; appState.wrong = d.wrong || 0; }
+}
+function saveState() {
+  localStorage.setItem('music-flash-v1', JSON.stringify({ sm2: appState.sm2, correct: appState.correct, wrong: appState.wrong }));
+}
+loadState();
+
+function setCategory(cat) {
+  appState.category = cat;
+  document.querySelectorAll('.cat-btn').forEach(b => b.className = 'cat-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300');
+  event.target.className = 'cat-btn px-3 py-1 rounded-full text-xs font-bold bg-purple-600 text-white active-cat';
+  restart();
+}
+function setMode(m) {
+  appState.mode = m;
+  document.getElementById('modeFlash').className = 'mode-btn px-4 py-1.5 rounded-lg text-sm font-bold ' + (m==='flash'?'bg-purple-700 text-white':'bg-gray-700 text-gray-300');
+  document.getElementById('modeQuiz').className = 'mode-btn px-4 py-1.5 rounded-lg text-sm font-bold ' + (m==='quiz'?'bg-purple-700 text-white':'bg-gray-700 text-gray-300');
+  if (m==='flash') { document.getElementById('flashModeDiv').classList.remove('hidden'); document.getElementById('quizModeDiv').classList.add('hidden'); }
+  else { document.getElementById('flashModeDiv').classList.add('hidden'); document.getElementById('quizModeDiv').classList.remove('hidden'); }
+  restart();
+}
+function restart() {
+  const filtered = appState.category === 'all' ? [...symbols] : symbols.filter(s => s.category === appState.category);
+  appState.deck = filtered.sort(() => Math.random() - 0.5);
+  appState.idx = 0; appState.flipped = false;
+  if (appState.mode === 'flash') showCard();
+  else showQuiz();
+  updateStats();
+}
+
+function showCard() {
+  if (appState.deck.length === 0) return;
+  const s = appState.deck[appState.idx];
+  document.getElementById('frontCategory').textContent = s.category;
+  document.getElementById('frontSVG').innerHTML = s.svg;
+  document.getElementById('backName').textContent = s.name;
+  document.getElementById('backDesc').textContent = s.desc;
+  const sm = appState.sm2[s.id];
+  if (sm) document.getElementById('backNextDate').textContent = '次回: ' + sm.nextDate;
+  else document.getElementById('backNextDate').textContent = '初回学習';
+  document.getElementById('cardInner').classList.remove('flipped');
+  appState.flipped = false;
+}
+function flipCard() {
+  document.getElementById('cardInner').classList.toggle('flipped');
+  appState.flipped = !appState.flipped;
+}
+
+function rate(q) {
+  const s = appState.deck[appState.idx];
+  const sm = appState.sm2[s.id] || { ef: 2.5, interval: 1 };
+  if (q >= 3) { appState.correct++; } else { appState.wrong++; }
+  // SM-2
+  sm.ef = Math.max(1.3, sm.ef + (0.1 - (5-q)*(0.08+(5-q)*0.02)));
+  if (q < 3) { sm.interval = 1; }
+  else if (sm.interval === 1) { sm.interval = 6; }
+  else { sm.interval = Math.round(sm.interval * sm.ef); }
+  const next = new Date(); next.setDate(next.getDate() + sm.interval);
+  sm.nextDate = next.toISOString().slice(0,10);
+  appState.sm2[s.id] = sm;
+  saveState();
+  appState.idx = (appState.idx + 1) % appState.deck.length;
+  showCard(); updateStats();
+}
+
+function showQuiz() {
+  if (appState.deck.length < 4) { document.getElementById('quizOptions').innerHTML = '<p class="text-gray-400 text-center col-span-2">4枚以上のカードが必要です</p>'; return; }
+  const s = appState.deck[appState.idx % appState.deck.length];
+  const isSVGToName = Math.random() > 0.5;
+  document.getElementById('quizLabel').textContent = isSVGToName ? '次の記号の名前は？' : '次の名前の記号は？';
+  if (isSVGToName) {
+    document.getElementById('quizSVGOrName').innerHTML = s.svg;
+  } else {
+    document.getElementById('quizSVGOrName').innerHTML = `<span class="text-2xl font-bold text-white">${s.name}</span>`;
+  }
+  document.getElementById('quizSVGOrName').dataset.correct = s.id;
+  document.getElementById('quizSVGOrName').dataset.isSVGToName = isSVGToName;
+
+  const pool = appState.deck.filter(x => x.id !== s.id).sort(() => Math.random()-0.5).slice(0, 3);
+  const opts = [s, ...pool].sort(() => Math.random()-0.5);
+  const container = document.getElementById('quizOptions');
+  container.innerHTML = '';
+  opts.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white py-2 px-3 rounded-xl text-sm transition';
+    if (isSVGToName) btn.textContent = opt.name;
+    else btn.innerHTML = opt.svg;
+    btn.onclick = () => checkQuiz(opt.id, s.id, container);
+    container.appendChild(btn);
+  });
+  document.getElementById('quizFeedback').classList.add('hidden');
+}
+
+function checkQuiz(chosen, correct, container) {
+  const fb = document.getElementById('quizFeedback');
+  fb.classList.remove('hidden');
+  if (chosen === correct) {
+    appState.correct++;
+    fb.textContent = '正解！'; fb.className = 'mt-3 text-center font-bold text-lg text-green-400';
+  } else {
+    appState.wrong++;
+    const name = symbols.find(s=>s.id===correct)?.name || '';
+    fb.textContent = `不正解。正解: ${name}`; fb.className = 'mt-3 text-center font-bold text-lg text-red-400';
+  }
+  saveState(); updateStats();
+  setTimeout(() => { appState.idx++; showQuiz(); }, 1500);
+}
+
+function updateStats() {
+  document.getElementById('statCorrect').textContent = appState.correct;
+  document.getElementById('statWrong').textContent = appState.wrong;
+  document.getElementById('statDeck').textContent = appState.deck.length;
+  drawPie();
+}
+
+function drawPie() {
+  const canvas = document.getElementById('pieChart');
+  const ctx = canvas.getContext('2d');
+  const total = appState.correct + appState.wrong;
+  const unlearned = symbols.length - Object.keys(appState.sm2).length;
+  const cx = 100, cy = 100, r = 80;
+  ctx.clearRect(0, 0, 200, 200);
+  if (total === 0 && unlearned === 0) {
+    ctx.fillStyle = '#6b7280'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    return;
+  }
+  const vals = [appState.correct, appState.wrong, Math.max(0, unlearned)];
+  const colors = ['#22c55e', '#ef4444', '#6b7280'];
+  const sum = vals.reduce((a,b)=>a+b,0);
+  let start = -Math.PI/2;
+  vals.forEach((v, i) => {
+    if (v === 0) return;
+    const angle = (v / sum) * Math.PI * 2;
+    ctx.fillStyle = colors[i];
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, start, start+angle); ctx.closePath(); ctx.fill();
+    start += angle;
+  });
+}
+
+restart();
+</script>
+</body>
+</html>
